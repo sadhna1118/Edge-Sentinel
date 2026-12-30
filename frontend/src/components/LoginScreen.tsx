@@ -117,7 +117,7 @@ export function LoginScreen({ onSuccess }: { onSuccess: (user: UserPublic) => vo
                 onChange={(e) => setPassword(e.target.value)}
                 autoComplete="current-password"
                 className="w-full rounded-lg border border-[#1e3148] bg-[#07111e] pl-9 pr-3 py-2 text-sm text-white placeholder-[#4b627c] focus:border-[#00d293] focus:outline-none"
-                placeholder="Enter password from edgesentinel/.env"
+                placeholder="Enter operator password"
               />
             </div>
           </div>
@@ -141,7 +141,7 @@ export function LoginScreen({ onSuccess }: { onSuccess: (user: UserPublic) => vo
 
         <div className="mt-5 flex items-center justify-between border-t border-[#1e3148] pt-4 text-[11px] text-[#6d85a1]">
           <span>Argon2id · HttpOnly JWT · CSRF</span>
-          <span className="font-mono text-[#8ca3ba]">sandbox: .env</span>
+          <span className="font-mono text-[#8ca3ba]">env-secured</span>
         </div>
       </div>
     </div>

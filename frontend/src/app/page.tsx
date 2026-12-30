@@ -88,16 +88,41 @@ export default function HomePage() {
 
     let closedByUser = false;
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let pingTimer: ReturnType<typeof setInterval> | null = null;
+
+    function resolveWsUrl(): string | null {
+      const configured = (process.env.NEXT_PUBLIC_WS_URL || "").trim().replace(/\/+$/, "");
+      if (configured) return configured;
+      if (typeof window !== "undefined") {
+        const host = window.location.hostname;
+        if (host === "127.0.0.1" || host === "localhost") {
+          return "ws://127.0.0.1:8000/ws/telemetry";
+        }
+      }
+      return null;
+    }
 
     async function connectWs() {
+      const wsBase = resolveWsUrl();
+      if (!wsBase) {
+        setWsConnected(false);
+        return;
+      }
       try {
         const { ws_token } = await apiFetch<{ ws_token: string }>("/api/v1/auth/ws-token");
-        const wsBase = process.env.NEXT_PUBLIC_WS_URL || "ws://127.0.0.1:8000/ws/telemetry";
+        if (closedByUser) return;
         const ws = new WebSocket(`${wsBase}?token=${encodeURIComponent(ws_token)}`);
         wsRef.current = ws;
 
         ws.onopen = () => {
           setWsConnected(true);
+          if (pingTimer) clearInterval(pingTimer);
+          // Keep Render/cloud proxy WebSocket connections alive past idle timeouts
+          pingTimer = setInterval(() => {
+            if (ws.readyState === WebSocket.OPEN) {
+              ws.send("ping");
+            }
+          }, 25000);
         };
         ws.onmessage = (evt) => {
           try {
@@ -116,12 +141,19 @@ export default function HomePage() {
         };
         ws.onclose = () => {
           setWsConnected(false);
+          if (pingTimer) {
+            clearInterval(pingTimer);
+            pingTimer = null;
+          }
           if (!closedByUser) {
             retryTimer = setTimeout(connectWs, 4000);
           }
         };
       } catch {
         setWsConnected(false);
+        if (!closedByUser) {
+          retryTimer = setTimeout(connectWs, 5000);
+        }
       }
     }
 
@@ -129,6 +161,7 @@ export default function HomePage() {
     return () => {
       closedByUser = true;
       if (retryTimer) clearTimeout(retryTimer);
+      if (pingTimer) clearInterval(pingTimer);
       if (wsRef.current) {
         wsRef.current.close();
         wsRef.current = null;
