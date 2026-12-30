@@ -16,6 +16,7 @@ from app.security.auth import (
     clear_auth_cookie,
     create_access_token,
     create_ws_token,
+    dummy_verify_password,
     get_current_user,
     revoke_token,
     set_auth_cookie,
@@ -43,7 +44,23 @@ def login(payload: LoginRequest, response: Response, db: Session = Depends(get_d
         select(User).where((User.username == payload.username.lower()) | (User.email == payload.username.lower()))
     ).scalar_one_or_none()
 
-    if not user or not user.is_active or not verify_password(user.password_hash, payload.password):
+    if not user or not user.is_active:
+        dummy_verify_password(payload.password)
+        append_audit_log(
+            db,
+            actor=payload.username,
+            role="anonymous",
+            action="AUTH_LOGIN_FAILED",
+            target="session",
+            outcome="denied",
+            details={"reason": "invalid_credentials"},
+        )
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid username or password",
+        )
+
+    if not verify_password(user.password_hash, payload.password):
         append_audit_log(
             db,
             actor=payload.username,
@@ -90,7 +107,8 @@ def logout(
     if getattr(request.state, "user_via_cookie", False):
         verify_csrf(request)
     payload = getattr(request.state, "auth_payload", {})
-    revoke_token(str(payload.get("jti") or ""))
+    exp_val = payload.get("exp")
+    revoke_token(str(payload.get("jti") or ""), exp_ts=int(exp_val) if exp_val else None)
     clear_auth_cookie(response)
     clear_csrf_cookie(response)
     append_audit_log(

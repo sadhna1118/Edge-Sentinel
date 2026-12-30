@@ -15,8 +15,9 @@ from app.config import get_settings
 
 
 class SlidingWindowRateLimiter:
-    def __init__(self, window_seconds: int = 60) -> None:
+    def __init__(self, window_seconds: int = 60, max_buckets: int = 10_000) -> None:
         self.window_seconds = window_seconds
+        self.max_buckets = max_buckets
         self._buckets: Dict[Tuple[str, str], Deque[float]] = {}
         self._lock = threading.Lock()
 
@@ -25,6 +26,13 @@ class SlidingWindowRateLimiter:
         cutoff = now - self.window_seconds
         key = (client_key, bucket)
         with self._lock:
+            if len(self._buckets) >= self.max_buckets and key not in self._buckets:
+                # Evict stale empty buckets to prevent memory-exhaustion DoS
+                stale = [k for k, dq in self._buckets.items() if not dq or dq[-1] <= cutoff]
+                for k in stale:
+                    self._buckets.pop(k, None)
+                if len(self._buckets) >= self.max_buckets:
+                    self._buckets.pop(next(iter(self._buckets)), None)
             q = self._buckets.setdefault(key, deque())
             while q and q[0] <= cutoff:
                 q.popleft()

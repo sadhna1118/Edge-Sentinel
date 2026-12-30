@@ -5,8 +5,9 @@ from __future__ import annotations
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app import __version__
 from app.api import (
@@ -56,8 +57,16 @@ def create_app(*, auto_seed: bool = True, run_initial_lofo: bool = True) -> Fast
         title="EdgeSentinel API",
         version=__version__,
         description="Behaviour-based zero-day detection & reversible response for agentless edge devices.",
+        docs_url=None if settings.is_production else "/docs",
+        redoc_url=None if settings.is_production else "/redoc",
+        openapi_url=None if settings.is_production else "/openapi.json",
         lifespan=lifespan,
     )
+
+    @application.exception_handler(Exception)
+    async def unhandled_exception_handler(_request: Request, exc: Exception):
+        logger.error("Unhandled server error: %s", type(exc).__name__)
+        return JSONResponse(status_code=500, content={"detail": "Internal server error"})
 
     # Hardening middleware stack
     application.add_middleware(PayloadLimitMiddleware)
@@ -94,6 +103,12 @@ def create_app(*, auto_seed: bool = True, run_initial_lofo: bool = True) -> Fast
 
     @application.websocket("/ws/telemetry")
     async def ws_telemetry(websocket: WebSocket):
+        # Defend against Cross-Site WebSocket Hijacking (CSWSH) when Origin header is present
+        origin = websocket.headers.get("origin", "").strip()
+        if origin and origin not in set(settings.cors_origin_list):
+            await websocket.close(code=4403)
+            return
+
         token = websocket.cookies.get(ACCESS_COOKIE_NAME)
         expected_typ = "access"
         if not token:

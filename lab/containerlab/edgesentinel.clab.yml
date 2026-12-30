@@ -1,5 +1,5 @@
 # EdgeSentinel — Stage 2/3 Containerlab Emulated Edge Fleet Topology
-# Edge SOC · Team edgesentinel (Sadhna)
+# EdgeSentinel — Isolated Emulated Edge Fleet Topology
 # Safe isolated lab network using RFC 5737 / RFC 1918 private addressing only.
 
 name: edgesentinel-lab

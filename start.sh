@@ -12,7 +12,9 @@ gen_secret() {
 
 if [[ ! -f "$ENV_FILE" ]]; then
   echo "[EdgeSentinel] Generating .env with CSPRNG secrets..."
-  cat > "$ENV_FILE" <<EOF
+  (
+    umask 077
+    cat > "$ENV_FILE" <<EOF
 APP_ENV=development
 APP_HOST=127.0.0.1
 APP_PORT=8000
@@ -34,6 +36,8 @@ DEMO_RESPONDER_PASSWORD=ES-Resp-$(python3 -c "import secrets; print(secrets.toke
 DEMO_ANALYST_PASSWORD=ES-Anl-$(python3 -c "import secrets; print(secrets.token_urlsafe(8))")
 DEMO_AUDITOR_PASSWORD=ES-Aud-$(python3 -c "import secrets; print(secrets.token_urlsafe(8))")
 EOF
+  )
+  chmod 600 "$ENV_FILE"
 fi
 
 if [[ ! -d "$BACKEND/.venv" ]]; then

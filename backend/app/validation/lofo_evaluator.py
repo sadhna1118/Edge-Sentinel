@@ -305,6 +305,13 @@ def run_lofo_evaluation(trials_per_scenario: int = 5, seed: int = 42) -> Dict[st
     }
 
 
+def _safe_csv_cell(value: Any) -> Any:
+    """Neutralize spreadsheet formula injection (CWE-1236) on string cells."""
+    if isinstance(value, str) and value and value[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + value
+    return value
+
+
 def export_lofo_csv(results: Dict[str, Any]) -> str:
     output = io.StringIO()
     writer = csv.writer(output)
@@ -333,21 +340,24 @@ def export_lofo_csv(results: Dict[str, Any]) -> str:
         iso = row["isolation_forest"]
         writer.writerow(
             [
-                row["scenario_id"],
-                row["family"],
-                row["name"],
-                es["recall"],
-                es["precision"],
-                es["f1_score"],
-                es["fpr"],
-                es["roc_auc"],
-                es["mttd_seconds"],
-                su["recall"],
-                su["f1_score"],
-                su["fpr"],
-                iso["recall"],
-                iso["f1_score"],
-                iso["fpr"],
+                _safe_csv_cell(v)
+                for v in (
+                    row["scenario_id"],
+                    row["family"],
+                    row["name"],
+                    es["recall"],
+                    es["precision"],
+                    es["f1_score"],
+                    es["fpr"],
+                    es["roc_auc"],
+                    es["mttd_seconds"],
+                    su["recall"],
+                    su["f1_score"],
+                    su["fpr"],
+                    iso["recall"],
+                    iso["f1_score"],
+                    iso["fpr"],
+                )
             ]
         )
     s = results.get("summary", {})

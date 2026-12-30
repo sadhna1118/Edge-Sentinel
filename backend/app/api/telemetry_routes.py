@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.collector.base import RawEnvelope
 from app.core.pipeline import ingest_envelope
 from app.db.database import get_db
@@ -78,6 +79,12 @@ async def collector_ingest(
 ):
     """External collector endpoint secured strictly via HMAC-SHA256 + timestamp replay window."""
     raw_body = await request.body()
+    settings = get_settings()
+    if len(raw_body) > settings.max_payload_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"Payload exceeds limit of {settings.max_payload_bytes} bytes",
+        )
     ts_header = request.headers.get(TIMESTAMP_HEADER, "")
     sig_header = request.headers.get(SIGNATURE_HEADER, "")
     verify_collector_hmac(ts_header, sig_header, raw_body)

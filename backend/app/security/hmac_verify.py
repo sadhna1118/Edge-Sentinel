@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import threading
 import time
 
 from fastapi import HTTPException, status
@@ -12,6 +13,15 @@ from app.config import get_settings
 
 SIGNATURE_HEADER = "X-Collector-Signature"
 TIMESTAMP_HEADER = "X-Collector-Timestamp"
+
+_seen_nonces: dict[str, int] = {}
+_nonce_lock = threading.Lock()
+_MAX_SEEN_NONCES = 10_000
+
+
+def reset_hmac_replay_cache() -> None:
+    with _nonce_lock:
+        _seen_nonces.clear()
 
 
 def compute_collector_signature(timestamp_str: str, raw_body: bytes, secret: str) -> str:
@@ -54,3 +64,20 @@ def verify_collector_hmac(timestamp_str: str, signature_hex: str, raw_body: byte
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid collector HMAC-SHA256 signature",
         )
+
+    # Anti-replay cache: block exact duplicate signed requests inside the skew window.
+    replay_key = f"{ts_val}:{provided}"
+    expiry = now + settings.hmac_max_skew_seconds + 5
+    with _nonce_lock:
+        expired = [k for k, v in _seen_nonces.items() if v < now]
+        for k in expired:
+            _seen_nonces.pop(k, None)
+        if replay_key in _seen_nonces:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Replayed collector request rejected",
+            )
+        if len(_seen_nonces) >= _MAX_SEEN_NONCES:
+            oldest = min(_seen_nonces, key=lambda k: _seen_nonces[k])
+            _seen_nonces.pop(oldest, None)
+        _seen_nonces[replay_key] = expiry

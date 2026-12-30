@@ -41,6 +41,8 @@ def test_security_headers_present(client):
     assert r.headers.get("X-Content-Type-Options") == "nosniff"
     assert "default-src 'self'" in r.headers.get("Content-Security-Policy", "")
     assert r.headers.get("Referrer-Policy") == "strict-origin-when-cross-origin"
+    assert r.headers.get("Cross-Origin-Opener-Policy") == "same-origin"
+    assert r.headers.get("Cross-Origin-Resource-Policy") == "same-origin"
 
 
 def test_csrf_enforced_on_cookie_mutations(client, test_env_vars):
@@ -87,7 +89,7 @@ def test_sqli_and_xss_payload_safety(client, test_env_vars):
     r_login_sqli = client.post("/api/v1/auth/login", json={"username": "admin' OR 1=1--", "password": "wrong"})
     assert r_login_sqli.status_code in {401, 422}
 
-    # XSS attempt in ticket title rejected or stored safely without HTML rendering
+    # XSS attempt in ticket title MUST be rejected by strict Pydantic validator (422)
     r_ticket = client.post(
         "/api/v1/tickets",
         json={
@@ -101,7 +103,7 @@ def test_sqli_and_xss_payload_safety(client, test_env_vars):
         },
         headers=csrf_headers(sess["csrf"]),
     )
-    assert r_ticket.status_code in {201, 409}
+    assert r_ticket.status_code == 422, r_ticket.text
 
 
 def test_payload_size_limit_returns_413(client):
@@ -168,6 +170,56 @@ def test_hmac_collector_ingestion(client, test_env_vars):
         },
     )
     assert ok.status_code == 200, ok.text
+
+    # Exact replay inside skew window MUST be rejected -> 401
+    replay = client.post(
+        "/api/v1/collector/ingest",
+        content=raw_bytes,
+        headers={
+            "Content-Type": "application/json",
+            "X-Collector-Timestamp": now_ts,
+            "X-Collector-Signature": good_sig,
+        },
+    )
+    assert replay.status_code == 401, replay.text
+
+
+def test_cross_origin_csrf_and_cswsh_rejected(client, test_env_vars):
+    sess = login_as(client, "sadhna", test_env_vars["DEMO_ADMIN_PASSWORD"])
+    bad_origin = client.post(
+        "/api/v1/scenarios/LEG-01/run",
+        headers={**csrf_headers(sess["csrf"]), "Origin": "https://evil.example"},
+    )
+    assert bad_origin.status_code == 403
+
+    with pytest.raises((WebSocketDisconnect, Exception)):
+        with client.websocket_connect("/ws/telemetry", headers={"origin": "https://evil.example"}):
+            pass
+
+
+def test_logout_revokes_token_and_csv_ssrf_hardening(client, test_env_vars):
+    from app.db.storage_adapters import _sanitize_endpoint_url
+    from app.validation.lofo_evaluator import _safe_csv_cell
+
+    sess = login_as(client, "analyst", test_env_vars["DEMO_ANALYST_PASSWORD"])
+    saved_cookie = client.cookies.get("es_access_token")
+    assert saved_cookie
+    out = client.post("/api/v1/auth/logout", headers=csrf_headers(sess["csrf"]))
+    assert out.status_code == 200
+
+    # Reusing revoked JWT must return 401
+    reused = client.get("/api/v1/fleet", headers={"Authorization": f"Bearer {saved_cookie}"})
+    assert reused.status_code == 401
+
+    # CSV formula injection neutralization
+    assert _safe_csv_cell("=HYPERLINK('http://evil')") == "'=HYPERLINK('http://evil')"
+    assert _safe_csv_cell("+1+1") == "'+1+1"
+    assert _safe_csv_cell("normal") == "normal"
+
+    # SSRF non-http scheme rejection
+    with pytest.raises(ValueError):
+        _sanitize_endpoint_url("file:///etc/passwd")
+    assert _sanitize_endpoint_url("http://127.0.0.1:9200/") == "http://127.0.0.1:9200"
 
 
 def test_rate_limiting_returns_429(client):

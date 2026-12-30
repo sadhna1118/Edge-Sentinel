@@ -22,8 +22,11 @@ ACCESS_COOKIE_NAME = "es_access_token"
 ROLE_HIERARCHY = {"ADMIN", "RESPONDER", "ANALYST", "AUDITOR"}
 
 _password_hasher = PasswordHasher(time_cost=2, memory_cost=65536, parallelism=2)
-_revoked_jtis: Set[str] = set()
+# Precomputed dummy Argon2id hash prevents username-enumeration timing side-channels.
+_DUMMY_HASH = _password_hasher.hash(secrets.token_urlsafe(32))
+_revoked_jtis: dict[str, int] = {}
 _revoked_lock = threading.Lock()
+_MAX_REVOKED_ENTRIES = 10_000
 
 
 def hash_password(password: str) -> str:
@@ -35,6 +38,11 @@ def verify_password(password_hash: str, candidate: str) -> bool:
         return _password_hasher.verify(password_hash, candidate)
     except (VerifyMismatchError, InvalidHashError):
         return False
+
+
+def dummy_verify_password(candidate: str) -> None:
+    """Spend equivalent Argon2id CPU time when a username is not found."""
+    verify_password(_DUMMY_HASH, candidate)
 
 
 def create_access_token(user: User, expires_minutes: Optional[int] = None) -> tuple[str, str]:
@@ -99,8 +107,9 @@ def decode_token(token: str, expected_typ: str = "access") -> dict:
         )
 
     jti = payload.get("jti")
+    now_ts = int(datetime.now(timezone.utc).timestamp())
     with _revoked_lock:
-        if jti in _revoked_jtis:
+        if jti in _revoked_jtis and _revoked_jtis[jti] >= now_ts:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Token has been revoked",
@@ -108,10 +117,20 @@ def decode_token(token: str, expected_typ: str = "access") -> dict:
     return payload
 
 
-def revoke_token(jti: str) -> None:
-    if jti:
-        with _revoked_lock:
-            _revoked_jtis.add(jti)
+def revoke_token(jti: str, exp_ts: Optional[int] = None) -> None:
+    if not jti:
+        return
+    now_ts = int(datetime.now(timezone.utc).timestamp())
+    ttl_exp = exp_ts if exp_ts and exp_ts > now_ts else now_ts + 86_400
+    with _revoked_lock:
+        # Prune expired JTIs so revocation store memory remains bounded
+        expired = [k for k, v in _revoked_jtis.items() if v < now_ts]
+        for k in expired:
+            _revoked_jtis.pop(k, None)
+        if len(_revoked_jtis) >= _MAX_REVOKED_ENTRIES:
+            oldest_key = min(_revoked_jtis, key=lambda k: _revoked_jtis[k])
+            _revoked_jtis.pop(oldest_key, None)
+        _revoked_jtis[jti] = ttl_exp
 
 
 def clear_revoked_tokens() -> None:

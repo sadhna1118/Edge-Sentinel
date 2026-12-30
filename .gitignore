@@ -1,6 +1,13 @@
 # EdgeSentinel
 .env
+.env.*
+!.env.example
 *.env.local
+*.pem
+*.key
+*.secret
+*.pfx
+*.p12
 __pycache__/
 *.py[cod]
 .pytest_cache/
@@ -14,6 +21,7 @@ backend/*.db-shm
 frontend/node_modules/
 frontend/.next/
 frontend/out/
+*.tsbuildinfo
 *.log
 .DS_Store
 Thumbs.db

@@ -6,6 +6,7 @@ import json
 import logging
 from abc import ABC, abstractmethod
 from typing import Any, Dict, List
+from urllib.parse import quote, urlparse
 
 import httpx
 from sqlalchemy import desc, select
@@ -68,13 +69,23 @@ class SQLiteStorageAdapter(TelemetryStorageAdapter):
         return {"backend": self.backend_name, "status": "active", "mode": "local_sqlite_wal"}
 
 
+def _sanitize_endpoint_url(endpoint_url: str) -> str:
+    cleaned = endpoint_url.strip().rstrip("/")
+    if not cleaned:
+        return ""
+    parsed = urlparse(cleaned)
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        raise ValueError("Storage adapter endpoint URL must use http:// or https://")
+    return cleaned
+
+
 class ClickHouseStorageAdapter(TelemetryStorageAdapter):
     """Pluggable ClickHouse HTTP adapter (Stage 3 high-volume telemetry sink)."""
 
     backend_name = "clickhouse"
 
     def __init__(self, endpoint_url: str) -> None:
-        self.endpoint_url = endpoint_url.rstrip("/")
+        self.endpoint_url = _sanitize_endpoint_url(endpoint_url)
         self._fallback = SQLiteStorageAdapter()
 
     def index_event(self, db: Session, event_dict: Dict[str, Any]) -> None:
@@ -120,17 +131,17 @@ class OpenSearchStorageAdapter(TelemetryStorageAdapter):
     backend_name = "opensearch"
 
     def __init__(self, endpoint_url: str) -> None:
-        self.endpoint_url = endpoint_url.rstrip("/")
+        self.endpoint_url = _sanitize_endpoint_url(endpoint_url)
         self._fallback = SQLiteStorageAdapter()
 
     def index_event(self, db: Session, event_dict: Dict[str, Any]) -> None:
         if not self.endpoint_url:
             return
-        event_id = str(event_dict.get("event_id", ""))
+        safe_event_id = quote(str(event_dict.get("event_id", "")), safe="")
         try:
             with httpx.Client(timeout=2.0) as client:
                 resp = client.put(
-                    f"{self.endpoint_url}/edgesentinel-telemetry/_doc/{event_id}",
+                    f"{self.endpoint_url}/edgesentinel-telemetry/_doc/{safe_event_id}",
                     json=event_dict,
                 )
                 resp.raise_for_status()

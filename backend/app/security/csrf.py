@@ -62,9 +62,18 @@ def clear_csrf_cookie(response: Response) -> None:
 
 
 def verify_csrf(request: Request) -> None:
-    """Validate double-submit CSRF cookie + header on mutating requests."""
+    """Validate Origin/Referer allow-list + double-submit CSRF cookie/header on mutating requests."""
     if request.method in {"GET", "HEAD", "OPTIONS"}:
         return
+    settings = get_settings()
+    origin = request.headers.get("origin", "").strip()
+    if origin:
+        allowed_origins = set(settings.cors_origin_list)
+        if origin not in allowed_origins:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Cross-origin mutating request rejected",
+            )
     cookie_token = request.cookies.get(CSRF_COOKIE_NAME, "")
     header_token = request.headers.get(CSRF_HEADER_NAME, "")
     if not cookie_token or not header_token:

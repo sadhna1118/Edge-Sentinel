@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class StrictModel(BaseModel):
@@ -43,11 +43,20 @@ class TicketCreateRequest(StrictModel):
     title: str = Field(..., min_length=3, max_length=200)
     device_id: str = Field(..., min_length=2, max_length=64, pattern=r"^[a-zA-Z0-9-]+$")
     actor_id: str = Field(..., min_length=2, max_length=64, pattern=r"^[a-zA-Z0-9._-]+$")
-    team: str = Field(default="netops", min_length=2, max_length=64)
+    team: str = Field(default="netops", min_length=2, max_length=64, pattern=r"^[a-zA-Z0-9._-]+$")
     allowed_scopes: List[str] = Field(..., min_length=1, max_length=20)
     window_start: str = Field(..., min_length=10, max_length=64)
     window_end: str = Field(..., min_length=10, max_length=64)
     description: str = Field(default="", max_length=500)
+
+    @field_validator("title", "description")
+    @classmethod
+    def reject_html_markup(cls, value: str) -> str:
+        if "<" in value or ">" in value:
+            raise ValueError("HTML/script angle brackets are not permitted")
+        if any(ord(ch) < 32 and ch not in {"\n", "\r", "\t"} for ch in value):
+            raise ValueError("Control characters are not permitted")
+        return value
 
 
 class ExecuteActionRequest(StrictModel):
