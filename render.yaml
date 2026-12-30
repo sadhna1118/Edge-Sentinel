@@ -1,12 +1,11 @@
-# Optional Render Blueprint fallback (free tier, no credit card).
-# Note: Free tier is 512 MB RAM and sleeps after 15 min idle.
-# SKIP_INITIAL_LOFO=true keeps boot memory low; trigger LOFO on demand in the UI.
+# Render Free Blueprint — 100% free, zero credit card required.
+# Uses backend/Dockerfile.lite + SCORER_BACKEND=numpy (~100 MB RAM, no PyTorch OOM on 512 MB tier).
 services:
   - type: web
     name: edgesentinel-api
     runtime: docker
     rootDir: backend
-    dockerfilePath: ./Dockerfile
+    dockerfilePath: ./Dockerfile.lite
     plan: free
     healthCheckPath: /api/v1/health
     envVars:
@@ -14,18 +13,18 @@ services:
         value: production
       - key: COOKIE_SECURE
         value: "true"
+      - key: SCORER_BACKEND
+        value: numpy
       - key: STORAGE_BACKEND
         value: sqlite
       - key: DATABASE_URL
         value: sqlite:////tmp/edgesentinel.db
       - key: SKIP_INITIAL_LOFO
-        value: "true"
+        value: "false"
       - key: OMP_NUM_THREADS
         value: "1"
-      - key: MKL_NUM_THREADS
+      - key: OPENBLAS_NUM_THREADS
         value: "1"
-      - key: TORCH_HOME
-        value: /tmp/torch
       - key: JWT_SECRET
         generateValue: true
       - key: COLLECTOR_HMAC_SECRET

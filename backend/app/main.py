@@ -101,6 +101,7 @@ def create_app(*, auto_seed: bool = True, run_initial_lofo: bool = True) -> Fast
             "status": "ok",
             "service": "EdgeSentinel",
             "version": __version__,
+            "scorer_backend": get_default_neural_scorer().backend_name,
             "storage": get_storage_adapter().health(),
             "ws_clients": broadcaster.active_count,
         }

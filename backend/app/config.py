@@ -41,6 +41,7 @@ class Settings(BaseSettings):
     jwt_expire_minutes: int = Field(default=60, ge=5, le=1440)
     cookie_secure: bool = Field(default=False)
     skip_initial_lofo: bool = Field(default=False)
+    scorer_backend: str = Field(default="auto")
 
     cors_origins: str = Field(default="http://127.0.0.1:3000,http://localhost:3000")
 
@@ -53,6 +54,14 @@ class Settings(BaseSettings):
     demo_responder_password: str = Field(default="")
     demo_analyst_password: str = Field(default="")
     demo_auditor_password: str = Field(default="")
+
+    @field_validator("scorer_backend")
+    @classmethod
+    def validate_scorer_backend(cls, value: str) -> str:
+        lowered = value.strip().lower()
+        if lowered not in {"auto", "torch", "numpy"}:
+            raise ValueError("SCORER_BACKEND must be one of: auto, torch, numpy")
+        return lowered
 
     @field_validator("storage_backend")
     @classmethod

@@ -1,0 +1,15 @@
+# Lightweight runtime dependencies (no PyTorch) for 512 MB free-tier hosts such as Render Free.
+# Runs the identical 12->24->12->1 MLP using pure NumPy (SCORER_BACKEND=numpy).
+fastapi>=0.115.0,<1.0.0
+uvicorn[standard]>=0.30.0,<1.0.0
+pydantic>=2.8.0,<3.0.0
+pydantic-settings>=2.4.0,<3.0.0
+sqlalchemy>=2.0.32,<3.0.0
+argon2-cffi>=23.1.0,<26.0.0
+PyJWT>=2.9.0,<3.0.0
+python-dotenv>=1.0.1,<2.0.0
+networkx>=3.3,<4.0
+scikit-learn>=1.5.0,<2.0
+numpy>=1.26.0,<3.0
+httpx>=0.27.0,<1.0.0
+websockets>=13.0,<16.0

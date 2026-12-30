@@ -38,7 +38,7 @@ chmod +x start.sh && ./start.sh
 - **SOC Web Dashboard:** `http://127.0.0.1:3000`
 - **FastAPI Docs:** `http://127.0.0.1:8000/docs`
 - **Secrets & Sandbox Accounts:** Auto-generated in `edgesentinel/.env` (gitignored, never hardcoded).
-- **24×7 Production Deployment (Vercel + Hugging Face Spaces / Render / VPS):** See [deploy/DEPLOY.md](deploy/DEPLOY.md).
+- **24×7 Free Deployment (Render Free `NumPy MLP` + Vercel Free / VPS):** See [deploy/DEPLOY.md](deploy/DEPLOY.md).
 
 ---
 
