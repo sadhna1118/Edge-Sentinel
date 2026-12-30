@@ -1,0 +1,32 @@
+# Hugging Face Spaces (Docker SDK) — Free Zero-Card Backend Image
+# Listens on port 7860 as non-root UID 1000 with writable /tmp paths.
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    HOME=/tmp \
+    TORCH_HOME=/tmp/torch \
+    OMP_NUM_THREADS=1 \
+    MKL_NUM_THREADS=1 \
+    APP_ENV=production \
+    COOKIE_SECURE=true \
+    DATABASE_URL=sqlite:////tmp/edgesentinel.db \
+    PORT=7860
+
+RUN useradd --create-home --uid 1000 user
+WORKDIR /home/user/app
+
+COPY backend/requirements.txt ./requirements.txt
+RUN pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt
+
+COPY --chown=user:user backend/app ./app
+RUN mkdir -p /tmp/torch && chown -R user:user /tmp/torch
+
+USER user
+EXPOSE 7860
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=25s --retries=3 \
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:7860/api/v1/health', timeout=4)" || exit 1
+
+CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "7860"]

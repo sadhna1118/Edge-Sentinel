@@ -91,6 +91,10 @@ def create_app(*, auto_seed: bool = True, run_initial_lofo: bool = True) -> Fast
     application.include_router(audit_routes.router)
     application.include_router(registry_routes.router)
 
+    @application.get("/", tags=["system"])
+    def root_status():
+        return {"service": "EdgeSentinel API", "status": "ok"}
+
     @application.get("/api/v1/health", tags=["system"])
     def health():
         return {
@@ -141,4 +145,4 @@ def create_app(*, auto_seed: bool = True, run_initial_lofo: bool = True) -> Fast
     return application
 
 
-app = create_app(auto_seed=True, run_initial_lofo=True)
+app = create_app(auto_seed=True, run_initial_lofo=not get_settings().skip_initial_lofo)

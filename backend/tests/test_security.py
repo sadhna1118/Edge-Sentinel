@@ -35,6 +35,10 @@ def test_unauthenticated_access_returns_401(client):
 
 
 def test_security_headers_present(client):
+    root = client.get("/")
+    assert root.status_code == 200
+    assert root.json() == {"service": "EdgeSentinel API", "status": "ok"}
+
     r = client.get("/api/v1/health")
     assert r.status_code == 200
     assert r.headers.get("X-Frame-Options") == "DENY"
@@ -43,6 +47,13 @@ def test_security_headers_present(client):
     assert r.headers.get("Referrer-Policy") == "strict-origin-when-cross-origin"
     assert r.headers.get("Cross-Origin-Opener-Policy") == "same-origin"
     assert r.headers.get("Cross-Origin-Resource-Policy") == "same-origin"
+
+
+def test_cors_origin_list_strips_trailing_slashes():
+    from app.config import Settings
+
+    s = Settings(cors_origins="https://app.example.com/, http://127.0.0.1:3000/ ")
+    assert s.cors_origin_list == ["https://app.example.com", "http://127.0.0.1:3000"]
 
 
 def test_csrf_enforced_on_cookie_mutations(client, test_env_vars):

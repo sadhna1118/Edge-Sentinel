@@ -40,6 +40,7 @@ class Settings(BaseSettings):
     csrf_secret: str = Field(default="")
     jwt_expire_minutes: int = Field(default=60, ge=5, le=1440)
     cookie_secure: bool = Field(default=False)
+    skip_initial_lofo: bool = Field(default=False)
 
     cors_origins: str = Field(default="http://127.0.0.1:3000,http://localhost:3000")
 
@@ -63,7 +64,7 @@ class Settings(BaseSettings):
 
     @property
     def cors_origin_list(self) -> List[str]:
-        return [item.strip() for item in self.cors_origins.split(",") if item.strip()]
+        return [item.strip().rstrip("/") for item in self.cors_origins.split(",") if item.strip()]
 
     def ensure_secrets_configured(self) -> None:
         missing = [

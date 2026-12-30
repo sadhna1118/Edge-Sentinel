@@ -1,0 +1,44 @@
+# Optional Render Blueprint fallback (free tier, no credit card).
+# Note: Free tier is 512 MB RAM and sleeps after 15 min idle.
+# SKIP_INITIAL_LOFO=true keeps boot memory low; trigger LOFO on demand in the UI.
+services:
+  - type: web
+    name: edgesentinel-api
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: STORAGE_BACKEND
+        value: sqlite
+      - key: DATABASE_URL
+        value: sqlite:////tmp/edgesentinel.db
+      - key: SKIP_INITIAL_LOFO
+        value: "true"
+      - key: OMP_NUM_THREADS
+        value: "1"
+      - key: MKL_NUM_THREADS
+        value: "1"
+      - key: TORCH_HOME
+        value: /tmp/torch
+      - key: JWT_SECRET
+        generateValue: true
+      - key: COLLECTOR_HMAC_SECRET
+        generateValue: true
+      - key: CSRF_SECRET
+        generateValue: true
+      - key: CORS_ORIGINS
+        sync: false
+      - key: DEMO_ADMIN_PASSWORD
+        sync: false
+      - key: DEMO_RESPONDER_PASSWORD
+        sync: false
+      - key: DEMO_ANALYST_PASSWORD
+        sync: false
+      - key: DEMO_AUDITOR_PASSWORD
+        sync: false

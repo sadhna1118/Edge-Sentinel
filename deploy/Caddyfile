@@ -1,0 +1,14 @@
+# Auto-HTTPS reverse proxy for VPS + Docker Compose deployment.
+# Replace edge.example.com with your domain pointed to the VPS IP.
+
+edge.example.com {
+    encode zstd gzip
+
+    handle /ws/* {
+        reverse_proxy 127.0.0.1:8000
+    }
+
+    handle {
+        reverse_proxy 127.0.0.1:3000
+    }
+}
