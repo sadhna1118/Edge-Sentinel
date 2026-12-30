@@ -1,0 +1,9 @@
+# EdgeSentinel Suricata Comparison Baseline Rules (Defensive Lab Only)
+# Used exclusively as the signature-based comparison baseline in LOFO evaluation.
+
+alert ssh any any -> 10.200.0.0/16 22 (msg:"ES-BASE Known Reused Credential Pattern"; flow:to_server,established; threshold:type both, track by_src, count 5, seconds 60; sid:9100001; rev:1;)
+alert udp any any -> any 51999 (msg:"ES-BASE Known Rogue WireGuard Port 51999"; sid:9100002; rev:1;)
+alert tcp any any -> 203.0.113.0/24 4444 (msg:"ES-BASE Synthetic Lab Exfil Port 4444"; sid:9100003; rev:1;)
+alert tcp any any -> any 179 (msg:"ES-BASE BGP Session Reset Observed"; flags:R; sid:9100004; rev:1;)
+alert dns any any -> any 53 (msg:"ES-BASE High-Frequency TXT Query"; threshold:type threshold, track by_src, count 20, seconds 30; sid:9100005; rev:1;)
+alert tls any any -> 203.0.113.144 443 (msg:"ES-BASE Synthetic Lab Heartbeat Endpoint"; sid:9100006; rev:1;)

@@ -1,0 +1,39 @@
+# EdgeSentinel Oxidized Configuration Backup & Unified Diff Hook
+# Tracks running configs for VyOS, FRRouting, and OpenWrt edge lab devices.
+
+username: svc-oxidized
+password: "${OXIDIZED_PASSWORD}"
+model: vyos
+resolve_dns: true
+interval: 300
+use_syslog: false
+debug: false
+threads: 4
+timeout: 20
+retries: 2
+log: /var/log/oxidized/oxidized.log
+
+output:
+  default: git
+  git:
+    user: EdgeSentinel Bot
+    email: oxidized@edgesentinel.lab
+    repo: /var/lib/oxidized/edgesentinel-configs.git
+
+source:
+  default: csv
+  csv:
+    file: /etc/oxidized/router.db
+    delimiter: !ruby/regexp /:/
+    map:
+      name: 0
+      model: 1
+      ip: 2
+
+hooks:
+  edgesentinel_diff_webhook:
+    type: exec
+    events: [post_store]
+    cmd: "/usr/local/bin/edgesentinel-oxidized-hmac-push.sh"
+    async: true
+    timeout: 15

@@ -1,0 +1,94 @@
+# EdgeSentinel — Stage 2/3 Containerlab Emulated Edge Fleet Topology
+# Edge SOC · Team edgesentinel (Sadhna)
+# Safe isolated lab network using RFC 5737 / RFC 1918 private addressing only.
+
+name: edgesentinel-lab
+
+mgmt:
+  network: edgesentinel-mgmt
+  ipv4-subnet: 172.20.20.0/24
+
+topology:
+  nodes:
+    edge-rtr-01:
+      kind: linux
+      image: quay.io/frrouting/frr:9.1.0
+      mgmt-ipv4: 172.20.20.11
+      labels:
+        role: border-router
+        vendor: vyos-frr
+      env:
+        ES_DEVICE_ID: edge-rtr-01
+      binds:
+        - ../rsyslog/edgesentinel.conf:/etc/rsyslog.d/50-edgesentinel.conf:ro
+
+    edge-rtr-02:
+      kind: linux
+      image: quay.io/frrouting/frr:9.1.0
+      mgmt-ipv4: 172.20.20.12
+      labels:
+        role: border-router
+        vendor: vyos-frr
+        cold_start: "true"
+      env:
+        ES_DEVICE_ID: edge-rtr-02
+
+    fw-perim-01:
+      kind: linux
+      image: openwrtorg/rootfs:x86-64-23.05.4
+      mgmt-ipv4: 172.20.20.21
+      labels:
+        role: perimeter-firewall
+        vendor: openwrt
+
+    fw-perim-02:
+      kind: linux
+      image: openwrtorg/rootfs:x86-64-23.05.4
+      mgmt-ipv4: 172.20.20.22
+      labels:
+        role: perimeter-firewall
+        vendor: openwrt
+
+    vpn-gw-01:
+      kind: linux
+      image: linuxserver/wireguard:latest
+      mgmt-ipv4: 172.20.20.31
+      labels:
+        role: vpn-gateway
+        vendor: wireguard
+      cap-add:
+        - NET_ADMIN
+        - SYS_MODULE
+
+    vpn-gw-02:
+      kind: linux
+      image: alpine:3.20
+      mgmt-ipv4: 172.20.20.32
+      labels:
+        role: vpn-gateway
+        vendor: strongswan
+      cap-add:
+        - NET_ADMIN
+
+    sensor-zeek:
+      kind: linux
+      image: zeek/zeek:6.0
+      mgmt-ipv4: 172.20.20.50
+      binds:
+        - ../zeek/edge_telemetry.zeek:/opt/zeek/share/zeek/site/local.zeek:ro
+
+    sensor-suricata:
+      kind: linux
+      image: jasonish/suricata:7.0
+      mgmt-ipv4: 172.20.20.51
+      binds:
+        - ../suricata/edge_rules.rules:/var/lib/suricata/rules/edgesentinel.rules:ro
+
+  links:
+    - endpoints: ["edge-rtr-01:eth1", "edge-rtr-02:eth1"]
+    - endpoints: ["edge-rtr-01:eth2", "fw-perim-01:eth1"]
+    - endpoints: ["edge-rtr-02:eth2", "fw-perim-02:eth1"]
+    - endpoints: ["fw-perim-01:eth2", "vpn-gw-01:eth1"]
+    - endpoints: ["fw-perim-02:eth2", "vpn-gw-02:eth1"]
+    - endpoints: ["edge-rtr-01:eth3", "sensor-zeek:eth1"]
+    - endpoints: ["edge-rtr-01:eth4", "sensor-suricata:eth1"]

@@ -1,0 +1,19 @@
+# EdgeSentinel
+.env
+*.env.local
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+backend/edgesentinel.db
+backend/*.db
+backend/*.db-journal
+backend/*.db-wal
+backend/*.db-shm
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+*.log
+.DS_Store
+Thumbs.db
